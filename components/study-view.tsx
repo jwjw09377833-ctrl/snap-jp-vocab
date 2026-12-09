@@ -230,12 +230,13 @@ function WordListTab({
   const [hideJapanese, setHideJapanese] = useState(false);
   const [hideMeaning, setHideMeaning] = useState(false);
   const [filter, setFilter] = useState<"all" | "remaining" | "memorized">("all");
+  const [sortMode, setSortMode] = useState<"recommended" | "newest" | "oldest">("recommended");
   const [peeked, setPeeked] = useState<Set<string>>(new Set());
   const [confirmDelete, setConfirmDelete] = useState<Word | null>(null);
 
   const visible = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    return words.filter((word) => {
+    const filtered = words.filter((word) => {
       if (filter === "remaining" && word.memorized) return false;
       if (filter === "memorized" && !word.memorized) return false;
       if (!keyword) return true;
@@ -244,7 +245,24 @@ function WordListTab({
         .toLowerCase()
         .includes(keyword);
     });
-  }, [filter, query, words]);
+    const list = [...filtered];
+    if (sortMode === "newest") {
+      list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } else if (sortMode === "oldest") {
+      list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    } else {
+      // 추천순: 미암기 우선 -> 메모/해설 있는 핵심 우선 -> 최신순
+      const catRank: Record<string, number> = { 조사: 0, 문법: 1, 표현: 2, 단어: 3 };
+      list.sort((a, b) => {
+        if (a.memorized !== b.memorized) return a.memorized ? 1 : -1;
+        const ca = catRank[a.category] ?? 9;
+        const cb = catRank[b.category] ?? 9;
+        if (ca !== cb) return ca - cb;
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+    }
+    return list;
+  }, [filter, query, sortMode, words]);
 
   function togglePeek(wordId: string) {
     setPeeked((previous) => {
@@ -329,6 +347,26 @@ function WordListTab({
           >
             👁 뜻 가리기
           </button>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--line)] pt-2">
+          <span className="mr-1 text-[11px] font-extrabold text-[var(--ink-faint)]">정렬</span>
+          {(
+            [
+              ["recommended", "✨ 추천순"],
+              ["newest", "🆕 최신순"],
+              ["oldest", "📜 오래된순"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={`chip ${sortMode === value ? "chip-active" : ""}`}
+              aria-pressed={sortMode === value}
+              onClick={() => setSortMode(value)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
