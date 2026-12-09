@@ -32,7 +32,7 @@ export class ExtractError extends Error {
 
 const CATEGORY_SET = new Set(["단어", "조사", "문법", "표현"]);
 
-const MODEL_CANDIDATES = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"];
+const MODEL_CANDIDATES = ["gemini-2.5-flash", "gemini-2.0-flash"];
 
 const PROMPT = `너는 일본어 학습자를 위한 단어장 제작 도우미다. 사용자가 일본어 교재, 학원 프린트, 손글씨 단어장, 칠판, 문제집 사진을 올린다.
 사진에 실제로 보이는 일본어 학습 항목을 빠짐없이 뽑아 JSON으로만 답한다.
@@ -211,9 +211,10 @@ async function callGeminiModel(
         generationConfig: {
           temperature: 0.1,
           topP: 0.9,
-          maxOutputTokens: 16384,
+          maxOutputTokens: 8192,
           responseMimeType: "application/json",
           responseSchema: RESPONSE_SCHEMA,
+          ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
         },
         safetySettings: [
           { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_ONLY_HIGH" },
