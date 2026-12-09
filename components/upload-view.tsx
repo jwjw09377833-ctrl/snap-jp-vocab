@@ -506,8 +506,8 @@ export default function UploadView({ onCancel, onSave, notify }: UploadViewProps
                     />
                     <input
                       className="input"
-                      aria-label="읽기"
-                      placeholder="읽기 (예: やくそく)"
+                      aria-label="한국어 발음"
+                      placeholder="한국어 발음 (예: 사가스)"
                       value={row.reading}
                       onChange={(event) => updateRow(row.key, { reading: event.target.value })}
                     />
