@@ -101,9 +101,9 @@ export function kanaToKorean(raw: string): string {
     if (ch === "ん") {
       if (out.length > 0 && /[가-힣]/.test(out[out.length - 1])) {
         const next = hira[i + 1] ?? "";
-        const batchim = "まみむめもばびぶべぼぱぴぷぺぽ".includes(next)
+        const batchim = next && "まみむめもばびぶべぼぱぴぷぺぽ".includes(next)
           ? "ㅁ"
-          : "かきくけこがぎぐげご".includes(next)
+          : next && "かきくけこがぎぐげご".includes(next)
             ? "ㅇ"
             : "ㄴ";
         const updated = addBatchim(out[out.length - 1], batchim);
