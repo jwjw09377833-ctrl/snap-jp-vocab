@@ -59,7 +59,8 @@ async function askGemini(
 
 규칙:
 - 어려운 문법 용어 대신 초보자도 바로 이해할 수 있는 쉬운 한국어로 답하세요.
-- 3~5줄 이내로 핵심만 간결하게 설명하고, 짧은 일본어 예문 1~2개(한국어 뜻 포함)를 넣어 주세요.`;
+- 3~5줄 이내로 핵심만 간결하게 설명하고, 짧은 일본어 예문 1~2개(한국어 뜻 포함)를 넣어 주세요.
+- 절대로 **, *, # 같은 마크다운 기호를 쓰지 말고 순수 일반 텍스트로만 답하세요.`;
 
   for (const model of MODEL_CANDIDATES) {
     try {
@@ -79,7 +80,7 @@ async function askGemini(
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       };
       const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-      if (text) return text;
+      if (text) return text.replace(/\*\*/g, "");
     } catch {
       continue;
     }
