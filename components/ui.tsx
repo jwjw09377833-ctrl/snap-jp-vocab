@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export function Modal({
   title,
@@ -17,7 +18,10 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  const [mounted, setMounted] = useState(false);
+
   useEffect(() => {
+    setMounted(true);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -30,7 +34,7 @@ export function Modal({
     };
   }, [onClose]);
 
-  return (
+  const modalNode = (
     <div
       className="modal-backdrop"
       role="dialog"
@@ -57,6 +61,9 @@ export function Modal({
       </div>
     </div>
   );
+
+  if (!mounted) return null;
+  return createPortal(modalNode, document.body);
 }
 
 export type ToastTone = "ok" | "warn" | "error";
