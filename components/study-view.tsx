@@ -176,7 +176,12 @@ export default function StudyView({ deck, onBack, onUpdateDeck, notify }: StudyV
       ) : null}
 
       {tab === "flash" ? (
-        <FlashcardsTab words={deck.words} onMark={markMemorized} notify={notify} />
+        <FlashcardsTab
+          words={deck.words}
+          onMark={markMemorized}
+          onSaveMemo={(wordId, memo) => patchWord(wordId, { memo })}
+          notify={notify}
+        />
       ) : null}
 
       {tab === "quiz" ? (
@@ -463,10 +468,12 @@ function WordListTab({
 function FlashcardsTab({
   words,
   onMark,
+  onSaveMemo,
   notify,
 }: {
   words: Word[];
   onMark: (wordId: string, memorized: boolean) => void;
+  onSaveMemo: (wordId: string, memo: string) => void;
   notify: (text: string, tone?: ToastTone) => void;
 }) {
   const [mode, setMode] = useState<"remaining" | "all">("remaining");
@@ -477,6 +484,9 @@ function FlashcardsTab({
   const [again, setAgain] = useState(0);
   const [finished, setFinished] = useState(false);
   const [started, setStarted] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const initialised = useRef(false);
 
   function start(nextMode: "remaining" | "all") {
@@ -510,13 +520,47 @@ function FlashcardsTab({
   }, []);
 
   const current = cards[index];
+  const currentAnswer = current ? answers[current.id] ?? current.memo : "";
   const progress = cards.length === 0 ? 0 : Math.round(((index + (finished ? 1 : 0)) / cards.length) * 100);
+
+  async function askCurrentCard() {
+    if (!current || asking) return;
+    const q = question.trim() || "이 단어 쉽게 설명해 주세요";
+    setAsking(true);
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          japanese: current.japanese,
+          reading: current.reading,
+          meaning: current.meaning,
+          category: current.category,
+          memo: current.memo,
+          question: q,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; answer?: string; error?: string };
+      if (!res.ok || !data.ok || !data.answer) {
+        notify(data.error ?? "해설을 가져오지 못했어요.", "warn");
+        return;
+      }
+      setAnswers((prev) => ({ ...prev, [current.id]: data.answer! }));
+      onSaveMemo(current.id, data.answer);
+      setQuestion("");
+    } catch {
+      notify("연결이 잠시 고르지 않아요. 다시 눌러 주세요.", "warn");
+    } finally {
+      setAsking(false);
+    }
+  }
 
   function advance(memorized: boolean) {
     if (!current || finished) return;
     onMark(current.id, memorized);
     if (memorized) setKnown((value) => value + 1);
     else setAgain((value) => value + 1);
+    setQuestion("");
     if (index + 1 >= cards.length) {
       setFinished(true);
       setFlipped(false);
@@ -529,6 +573,8 @@ function FlashcardsTab({
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (!started || finished) return;
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (event.code === "Space") {
         event.preventDefault();
         setFlipped((value) => !value);
@@ -664,6 +710,43 @@ function FlashcardsTab({
               ✅ 외웠어요 <span className="hidden text-[11px] opacity-60 sm:inline">→</span>
             </button>
           </div>
+
+          <div className="card space-y-2.5 p-3.5">
+            <label htmlFor="flash-ask-input" className="block text-[12px] font-extrabold text-[var(--ink-soft)]">
+              💬 이 카드에서 궁금한 점 (바로 답변이 떠요)
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="flash-ask-input"
+                type="text"
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void askCurrentCard();
+                  }
+                }}
+                placeholder="예: 비슷한 말과 차이, 쓰임새, 예문 등"
+                className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--paper-2)] px-3 py-2 text-[13px] outline-none focus:border-[var(--accent)]"
+              />
+              <button
+                type="button"
+                disabled={asking}
+                onClick={() => void askCurrentCard()}
+                className="btn btn-sm btn-primary shrink-0"
+              >
+                {asking ? "답변 중..." : "질문하기"}
+              </button>
+            </div>
+            {currentAnswer ? (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--accent-soft)] p-3 text-[13px] leading-relaxed whitespace-pre-line">
+                <p className="mb-1 text-[11px] font-extrabold text-[var(--accent-2)]">💡 해설</p>
+                {currentAnswer}
+              </div>
+            ) : null}
+          </div>
+
           <p className="text-center text-[11px] text-[var(--ink-faint)]">
             카드를 눌러 뒤집고, 기억나면 ‘외웠어요’를 눌러 주세요. 외운 단어는 ‘미암기만’에서 빠져요.
           </p>
