@@ -1,5 +1,5 @@
 import type { Category } from "./types";
-import { hasKanji, kanaToKorean } from "./kana";
+import { hasKanji } from "./kana";
 
 export interface GeminiImage {
   mimeType: string;
@@ -143,10 +143,7 @@ export function normalizeExtractWords(input: unknown): RawExtractWord[] {
     const rawCategory = String(row.category ?? "단어").trim();
     const category = (CATEGORY_SET.has(rawCategory) ? rawCategory : "단어") as Category;
     const rawReading = String(row.reading ?? "").trim().replace(/\s*\([^)]*\)\s*/g, "").trim();
-    const koreanReading = rawReading ? kanaToKorean(rawReading) : "";
-    const formattedReading = hasKanji(japanese) && rawReading && koreanReading
-      ? `${rawReading} (${koreanReading})`
-      : koreanReading || rawReading;
+    const formattedReading = rawReading || (!hasKanji(japanese) ? japanese : "");
     words.push({
       japanese: japanese.slice(0, 120),
       reading: formattedReading.slice(0, 160),

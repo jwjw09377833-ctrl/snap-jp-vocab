@@ -1,5 +1,5 @@
 import { createInitialData, makeDeck, makeWord, normalizeCategory, uniqueDeckName } from "./deck";
-import { hasKanji, kanaToKorean } from "./kana";
+import { hasKanji } from "./kana";
 import type { AppData, Deck, Word } from "./types";
 import { CATEGORIES, DECK_EMOJIS } from "./types";
 
@@ -20,12 +20,14 @@ function toWords(raw: unknown): Word[] {
       const japanese = String(row.japanese ?? "").trim();
       const meaning = String(row.meaning ?? "").trim();
       if (!japanese || !meaning) return null;
-      const rawReading = String(row.reading ?? "");
+      const rawReading = String(row.reading ?? "").trim();
+      const strippedParen = rawReading.replace(/\s*\([가-힣\s,-]+\)\s*$/g, "").trim();
       const isPureKana = !hasKanji(japanese) && /^[ぁ-んァ-ヶー〜~\s/]+$/.test(japanese);
       const isParticle = String(row.category ?? "") === "조사" || /^[はへ]$/.test(japanese.trim());
-      const fixedReading = isPureKana && !isParticle
-        ? kanaToKorean(japanese)
-        : rawReading;
+      const hasHangul = /[가-힣]/.test(strippedParen);
+      const fixedReading = isPureKana && !isParticle && (hasHangul || !strippedParen)
+        ? japanese.replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+        : strippedParen || rawReading;
       const word = makeWord({
         japanese,
         reading: fixedReading,
