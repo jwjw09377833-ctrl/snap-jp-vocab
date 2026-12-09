@@ -170,8 +170,8 @@ export default function VocabApp() {
             onClick={() => setView("home")}
             aria-label="홈으로"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-lg shadow-[0_3px_0_var(--accent-2)]">
-              📒
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] border border-[var(--line-strong)] text-lg shadow-[0_3px_0_var(--accent)]">
+              🌸
             </span>
             <span className="leading-tight whitespace-nowrap">
               <span className="block text-[15px] font-extrabold tracking-tight">
