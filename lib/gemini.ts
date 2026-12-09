@@ -1,4 +1,5 @@
 import type { Category } from "./types";
+import { hasKanji, kanaToKorean } from "./kana";
 
 export interface GeminiImage {
   mimeType: string;
@@ -40,7 +41,7 @@ const PROMPT = `너는 일본어 학습자를 위한 단어장 제작 도우미�
 [규칙]
 1. 사진에 적힌 것만 뽑는다. 보이지 않는 단어를 추측해 만들지 않는다.
 2. japanese: 사진에 적힌 일본어 표기를 그대로 쓴다. (예: 学校, ～てください, おはようございます)
-3. reading: 한자가 있으면 "히라가나 (한국어 발음)" 형식으로 적고(예: 学校 → がっこう (각코우)), 히라가나·가타카나만 있으면 한국어 발음만 적는다(예: さがす → 사가스, は → 와). 절대 같은 히라가나를 그대로 반복하지 않는다.
+3. reading: 사진 속 단어의 정확한 히라가나 읽기만 적는다. (예: 学校 → がっこう, さがす → さがす, さかんだ → さかんだ, は(조사) → わ, を → お, へ(조사) → え). 한국어 발음은 적지 않는다(서버에서 자동 변환함).
 4. meaning: 한국어 뜻. 짧고 자연스럽게. 뜻이 여럿이면 쉼표로 구분한다. (예: "외우다, 기억하다")
 5. category: "단어" | "조사" | "문법" | "표현" 중 정확히 하나. 명사·동사·형용사·부사는 "단어".
 6. memo: 한자가 포함된 단어면 각 한자의 뜻과 음(훈음)을 반드시 적는다(예: "배울 학(学) + 학교 교(校)"). 사진에 예문·활용·주의점이 있으면 함께 한국어로 짧게 적는다. 한자도 없고 특이사항도 없으면 빈 문자열 "".
@@ -51,7 +52,7 @@ const PROMPT = `너는 일본어 학습자를 위한 단어장 제작 도우미�
 11. deckNameSuggestion: 사진에서 단원·과·주제를 알 수 있으면 "학원 프린트 5과", "JLPT N3 12과"처럼 한국어로 15자 이내. 모르면 "사진 단어장".
 
 [출력 형식]
-{"deckNameSuggestion": "사진 단어장", "words": [{"japanese": "学校", "reading": "がっこう (각코우)", "meaning": "학교", "category": "단어", "memo": "배울 학(学) + 학교 교(校)"}]}`;
+{"deckNameSuggestion": "사진 단어장", "words": [{"japanese": "学校", "reading": "がっこう", "meaning": "학교", "category": "단어", "memo": "배울 학(学) + 학교 교(校)"}]}`;
 
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
@@ -141,9 +142,14 @@ export function normalizeExtractWords(input: unknown): RawExtractWord[] {
     seen.add(key);
     const rawCategory = String(row.category ?? "단어").trim();
     const category = (CATEGORY_SET.has(rawCategory) ? rawCategory : "단어") as Category;
+    const rawReading = String(row.reading ?? "").trim().replace(/\s*\([^)]*\)\s*/g, "").trim();
+    const koreanReading = rawReading ? kanaToKorean(rawReading) : "";
+    const formattedReading = hasKanji(japanese) && rawReading && koreanReading
+      ? `${rawReading} (${koreanReading})`
+      : koreanReading || rawReading;
     words.push({
       japanese: japanese.slice(0, 120),
-      reading: String(row.reading ?? "").trim().slice(0, 160),
+      reading: formattedReading.slice(0, 160),
       meaning: meaning.slice(0, 200),
       category,
       memo: String(row.memo ?? "").trim().slice(0, 300),
