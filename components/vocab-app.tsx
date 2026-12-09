@@ -76,6 +76,47 @@ export default function VocabApp() {
     );
   }, []);
 
+  const appendToDeck = useCallback(
+    (deckId: string, newWords: Word[]) => {
+      let addedCount = 0;
+      let skippedCount = 0;
+      let targetName = "";
+      setData((previous) => {
+        if (!previous) return previous;
+        const decks = previous.decks.map((deck) => {
+          if (deck.id !== deckId) return deck;
+          targetName = deck.name;
+          const existingKeys = new Set(deck.words.map((w) => w.japanese.trim()));
+          const uniqueNew = newWords.filter((w) => {
+            const key = w.japanese.trim();
+            if (!key || existingKeys.has(key)) {
+              skippedCount += 1;
+              return false;
+            }
+            existingKeys.add(key);
+            return true;
+          });
+          addedCount = uniqueNew.length;
+          return {
+            ...deck,
+            words: [...deck.words, ...uniqueNew],
+            updatedAt: Date.now(),
+          };
+        });
+        return { ...previous, decks, activeDeckId: deckId };
+      });
+      setView("study");
+      if (addedCount === 0) {
+        notify(`이미 다 있는 단어예요 (${skippedCount}개 중복 제외).`, "warn");
+      } else if (skippedCount > 0) {
+        notify(`${targetName || "단어장"}에 ${addedCount}개 추가했어요! (중복 ${skippedCount}개 제외)`);
+      } else {
+        notify(`${targetName || "단어장"}에 ${addedCount}개를 추가했어요!`);
+      }
+    },
+    [notify],
+  );
+
   const deleteDeck = useCallback(
     (deckId: string) => {
       setData((previous) => {
@@ -226,8 +267,11 @@ export default function VocabApp() {
 
         {view === "upload" ? (
           <UploadView
+            decks={data.decks.map((d) => ({ id: d.id, name: d.name, emoji: d.emoji, count: d.words.length }))}
+            defaultDeckId={data.activeDeckId}
             onCancel={() => setView("home")}
             onSave={(name, words, emoji) => createDeck(name, words, emoji)}
+            onAppend={appendToDeck}
             notify={notify}
           />
         ) : null}

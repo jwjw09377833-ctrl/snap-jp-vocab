@@ -10,9 +10,19 @@ import { CATEGORIES, type ExtractResponse, type ExtractWord, type Word } from "@
 const MAX_IMAGES = 6;
 const BATCH_SIZE = 2;
 
+interface ExistingDeckOption {
+  id: string;
+  name: string;
+  emoji: string;
+  count: number;
+}
+
 interface UploadViewProps {
+  decks: ExistingDeckOption[];
+  defaultDeckId: string | null;
   onCancel: () => void;
   onSave: (deckName: string, words: Word[], emoji?: string) => void;
+  onAppend: (deckId: string, words: Word[]) => void;
   notify: (text: string, tone?: ToastTone) => void;
 }
 
@@ -33,7 +43,14 @@ function chunk<T>(items: T[], size: number): T[][] {
   return result;
 }
 
-export default function UploadView({ onCancel, onSave, notify }: UploadViewProps) {
+export default function UploadView({
+  decks,
+  defaultDeckId,
+  onCancel,
+  onSave,
+  onAppend,
+  notify,
+}: UploadViewProps) {
   const [images, setImages] = useState<PreparedImage[]>([]);
   const [preparing, setPreparing] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -42,6 +59,8 @@ export default function UploadView({ onCancel, onSave, notify }: UploadViewProps
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
   const [summary, setSummary] = useState<ExtractSummary | null>(null);
   const [rows, setRows] = useState<EditableRow[]>([]);
+  const [saveMode, setSaveMode] = useState<"new" | "append">("new");
+  const [targetDeckId, setTargetDeckId] = useState<string>(defaultDeckId ?? decks[0]?.id ?? "");
   const [deckName, setDeckName] = useState("");
   const [showGuide, setShowGuide] = useState(false);
 
@@ -195,6 +214,11 @@ export default function UploadView({ onCancel, onSave, notify }: UploadViewProps
         memo: row.memo,
       }),
     );
+    if (saveMode === "append" && decks.length > 0) {
+      const resolvedId = targetDeckId || decks[0].id;
+      onAppend(resolvedId, words);
+      return;
+    }
     onSave(deckName.trim() || todayDeckName(), words, "🗾");
   }
 
@@ -435,22 +459,65 @@ export default function UploadView({ onCancel, onSave, notify }: UploadViewProps
             </div>
           )}
 
-          {/* 단어장 이름 */}
-          <section className="card p-4 sm:p-5">
-            <label htmlFor="deck-name" className="text-xs font-extrabold text-[var(--ink-soft)]">
-              단어장 이름
-            </label>
-            <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-              <input
-                id="deck-name"
-                className="input"
-                value={deckName}
-                maxLength={40}
-                placeholder="예: 학원 프린트 5과"
-                onChange={(event) => setDeckName(event.target.value)}
-              />
-
+          {/* 저장 위치: 새 단어장 vs 기존 단어장에 추가 */}
+          <section className="card space-y-3 p-4 sm:p-5">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={`btn btn-sm ${saveMode === "new" ? "btn-primary" : "btn-ghost"}`}
+                onClick={() => setSaveMode("new")}
+              >
+                ✨ 새 단어장 만들기
+              </button>
+              {decks.length > 0 ? (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${saveMode === "append" ? "btn-primary" : "btn-ghost"}`}
+                  onClick={() => {
+                    setSaveMode("append");
+                    if (!targetDeckId && decks[0]) setTargetDeckId(decks[0].id);
+                  }}
+                >
+                  ➕ 기존 단어장에 추가
+                </button>
+              ) : null}
             </div>
+
+            {saveMode === "new" ? (
+              <div>
+                <label htmlFor="deck-name" className="text-xs font-extrabold text-[var(--ink-soft)]">
+                  새 단어장 이름
+                </label>
+                <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="deck-name"
+                    className="input"
+                    value={deckName}
+                    maxLength={40}
+                    placeholder="예: 학원 프린트 5과"
+                    onChange={(event) => setDeckName(event.target.value)}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="target-deck" className="text-xs font-extrabold text-[var(--ink-soft)]">
+                  추가할 기존 단어장 (중복 단어는 자동으로 빼고 추가돼요)
+                </label>
+                <select
+                  id="target-deck"
+                  className="input mt-1.5"
+                  value={targetDeckId || decks[0]?.id || ""}
+                  onChange={(event) => setTargetDeckId(event.target.value)}
+                >
+                  {decks.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.emoji} {d.name} ({d.count}개)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </section>
 
           {/* 올린 사진 확인 */}
@@ -559,7 +626,7 @@ export default function UploadView({ onCancel, onSave, notify }: UploadViewProps
                 {rows.filter((row) => row.japanese.trim() && row.meaning.trim()).length}개 저장
               </span>
               <button type="button" className="btn btn-primary" onClick={handleSave}>
-                📒 단어장에 저장
+                {saveMode === "append" ? "➕ 기존 단어장에 추가" : "📒 단어장에 저장"}
               </button>
             </div>
           </div>
