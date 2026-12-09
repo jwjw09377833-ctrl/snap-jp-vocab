@@ -70,7 +70,7 @@ async function askGemini(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.3, maxOutputTokens: 400 },
+            generationConfig: { temperature: 0.3, maxOutputTokens: 1000 },
           }),
         },
       );
